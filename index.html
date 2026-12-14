@@ -119,6 +119,22 @@ const chips=(cur,act)=>`<div class="chips">${Object.entries(S).map(([k,v])=>`<bu
 const table=(h,rows)=>rows.length?`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:`<p class="muted">Henüz kayıt yok.</p>`;
 const del=id=>`<button data-a="del" data-v="${esc(id)}" aria-label="Sil">Sil</button>`;
 
+const dk=(a,b)=>{const f=t=>+t.slice(0,2)*60+ +t.slice(3);return(f(b)-f(a)+1440)%1440};
+const hhmm=t=>/^\d\d:\d\d$/.test(t)?t:"";
+function saatler(){
+ const n=new Date(),rows=[],seg=[];
+ for(let i=0;i<14;i++){
+  const d=day(add(n,-i)),k=range(add(n,-i),add(n,-i)).sort((a,b)=>(a.bs||"99").localeCompare(b.bs||"99"));
+  const m=k.reduce((s,x)=>s+num(x.m),0),q=k.reduce((s,x)=>s+num(x.q),0);
+  const py=range(add(n,-i-1),add(n,-i-1)).reduce((s,x)=>s+num(x.m),0),f=m-py;
+  if(!k.length)continue;
+  const t=k.filter(x=>hhmm(x.bs)&&hhmm(x.bt));
+  rows.push([tr(d),t.map(x=>`${x.bs}–${x.bt} <b style="color:${S[x.s]?.[1]}">${S[x.s]?.[0]}</b>`).join("<br>")||"saat yazılmadı",saat(m)||"0 dk",q,f?`<span class="${f>0?"up":"down"}">${f>0?"▲":"▼"} ${saat(Math.abs(f))}</span>`:"aynı"]);
+  const blocks=t.map(x=>{const a=+x.bs.slice(0,2)*60+ +x.bs.slice(3),w=Math.min(dk(x.bs,x.bt),1440-a);return `<i title="${x.bs}–${x.bt}" style="position:absolute;top:0;bottom:0;left:${a/14.4}%;width:${w/14.4}%;background:${S[x.s]?.[1]}"></i>`}).join("");
+  seg.push(`<div class="muted">${tr(d).slice(0,5)}</div><div class="bar" style="position:relative;height:16px">${blocks}</div>`);
+ }
+ return `<div class="card"><h2>Çalışma saatleri (son 14 gün)</h2>${seg.join("")}${seg.length?'<div class="muted" style="display:flex;justify-content:space-between"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>':""}${table(["Gün","Saatler","Toplam","Soru","Önceki güne göre"],rows)}</div>`;
+}
 const V={};
 V.home=()=>{
  const n=new Date(),a=ayar(),t=totals(n,n),left=Math.max(0,Math.round((EXAM-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5));
@@ -134,11 +150,12 @@ V.ekle=()=>{
  const books=[...new Set(all("k").map(x=>x.b).filter(Boolean))];
  return `<div class="card"><h2>Bugün ne çalıştın?</h2>${chips(ders,"ders")}
  <form data-f="k"><label for="d">Tarih</label><input id="d" type="date" value="${day()}" max="${day()}" required>
- <label for="m">Kaç dakika çalıştın?</label><input id="m" type="number" min="0" max="900" inputmode="numeric">
+ <div class="row"><div><label for="bs">Başlama saati</label><input id="bs" type="time"></div><div><label for="bt">Bitirme saati</label><input id="bt" type="time"></div></div>
+ <label for="m">Kaç dakika çalıştın? (saatleri yazınca kendisi dolar)</label><input id="m" type="number" min="0" max="900" inputmode="numeric">
  <label for="b">Kaynak kitap</label><input id="b" list="bl" maxlength="60" placeholder="Kitabın adı"><datalist id="bl">${books.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
  <div class="row"><div><label for="q">Çözülen soru</label><input id="q" type="number" min="0" max="2000" inputmode="numeric"></div><div><label for="y">Yanlış</label><input id="y" type="number" min="0" inputmode="numeric"></div></div>
  <button class="go">Kaydet</button></form></div>
- <div class="card"><h2>Son kayıtlar</h2>${all("k").sort((a,b)=>b.d.localeCompare(a.d)||b.u-a.u).slice(0,15).map(x=>`<div class="item"><span><b style="color:${S[x.s]?.[1]}">${S[x.s]?.[0]}</b> ${tr(esc(x.d))}<br><span class="muted">${num(x.q)} soru, ${num(x.y)} yanlış, ${saat(num(x.m))} ${esc(x.b)}</span></span>${del(x.id)}</div>`).join("")||'<p class="muted">İlk kaydını yukarıdan ekle.</p>'}</div>`;
+ <div class="card"><h2>Son kayıtlar</h2>${all("k").sort((a,b)=>b.d.localeCompare(a.d)||b.u-a.u).slice(0,15).map(x=>`<div class="item"><span><b style="color:${S[x.s]?.[1]}">${S[x.s]?.[0]}</b> ${tr(esc(x.d))}<br><span class="muted">${num(x.q)} soru, ${num(x.y)} yanlış, ${saat(num(x.m))} ${esc(x.b)}${hhmm(x.bs)&&hhmm(x.bt)?" · "+x.bs+"–"+x.bt:""}</span></span>${del(x.id)}</div>`).join("")||'<p class="muted">İlk kaydını yukarıdan ekle.</p>'}</div>`;
 };
 V.odev=()=>{
  const o=all("o").sort((a,b)=>!!a.done-!!b.done||(a.d||"").localeCompare(b.d||""));
@@ -158,6 +175,7 @@ V.rapor=()=>{
  return `<div class="chips">${[["day","Günlük"],["week","Haftalık"],["month","Aylık"]].map(([k,l])=>`<button class="${per===k?"on":""}" data-a="per" data-v="${k}">${l}</button>`).join("")}</div>
  <div class="card"><h2>Karşılaştırma</h2>${table(["",label[0],label[1],"Fark"],[["Soru",c.q,p.q,diff(c.q,p.q,x=>x)],["Süre",saat(c.m),saat(p.m),diff(c.m,p.m,saat)],["Ödev",c.o,p.o,diff(c.o,p.o,x=>x)]])}${per!=="day"?'<p class="muted">Adil olsun diye önceki dönemin aynı gününe kadar olan kısmı alınır.</p>':""}</div>
  <div class="card"><div class="chips"><button class="${metric==="q"?"on":""}" data-a="metric" data-v="q">Soru</button><button class="${metric==="m"?"on":""}" data-a="metric" data-v="m">Dakika</button></div><div class="chart">${vals.map((v,i)=>`<div><b>${v}</b><i style="height:${v/max*75}%"></i>${periods[i][2]}</div>`).join("")}</div></div>
+ ${saatler()}
  <div class="card"><h2>${label[0]}: derslere göre</h2>${table(["Ders","Soru","Yanlış","Süre"],Object.entries(by).map(([k,v])=>[S[k]?.[0],v[0],v[1],saat(v[2])]))}</div>
  <div class="card"><h2>Kitaplara göre (tüm zaman)</h2>${table(["Kitap","Ders","Soru","Yanlış"],Object.values(books).sort((a,b)=>b[2]-a[2]).map(v=>[esc(v[0]),S[v[1]]?.[0],v[2],v[3]]))}</div>`;
 };
@@ -197,14 +215,15 @@ document.addEventListener("click",e=>{
  if(a==="tmr")tm={left:1500,end:0,mola:false};
  if(a==="copy"){navigator.clipboard.writeText($("#lk").value).then(()=>toast("Kopyalandı"),()=>{$("#lk").select();toast("Seçili metni kopyala")});return}
  if(a==="demo"){demo=true;DB={};const books=["Örnek Soru Bankası","Örnek Deneme Kitabı"],ks=Object.keys(S);
-  for(let i=0;i<45;i++)for(let j=0;j<2;j++){const id="x"+i+j;DB[id]={id,t:"k",u:i,d:day(add(new Date(),-i)),s:ks[(i+j*3)%6],q:25+(i*7+j*11)%35,y:2+(i+j)%6,m:35+(i*5+j)%30,b:books[(i+j)%2]}}
+  for(let i=0;i<45;i++)for(let j=0;j<2;j++){const id="x"+i+j;DB[id]={id,t:"k",u:i,d:day(add(new Date(),-i)),s:ks[(i+j*3)%6],bs:j?"19:00":"16:30",bt:j?"19:45":"17:20",q:25+(i*7+j*11)%35,y:2+(i+j)%6,m:35+(i*5+j)%30,b:books[(i+j)%2]}}
   [62,58,55,51].forEach((v,i)=>{const r={};ks.forEach(k=>r[k]=[Math.round(S[k][2]*(v+12)/90),Math.round(S[k][2]*.12)]);DB["e"+i]={id:"e"+i,t:"d",u:i,n:"Örnek deneme "+(4-i),d:day(add(new Date(),-i*14-2)),r}})}
  if(a==="exit"){demo=false;DB=load("lgs_db",{})}
  render();
 });
+document.addEventListener("input",e=>{if(e.target.id==="bs"||e.target.id==="bt"){const a=$("#bs").value,b=$("#bt").value;if(a&&b)$("#m").value=dk(a,b)}});
 document.addEventListener("submit",e=>{
  e.preventDefault();const f=e.target.dataset.f,v=id=>$("#"+id).value.trim();
- if(f==="k"){const q=num(v("q")),y=num(v("y")),m=num(v("m"));if(!q&&!m)return toast("Süre ya da soru sayısı yaz.");if(y>q)return toast("Yanlış sayısı soru sayısından fazla olamaz.");put({t:"k",s:ders,d:v("d"),m,q,y,b:v("b")});toast("Kaydedildi, eline sağlık!")}
+ if(f==="k"){const q=num(v("q")),y=num(v("y")),bs=v("bs"),bt=v("bt");if(!bs!==!bt)return toast("Başlama ve bitirme saatini birlikte yaz.");const m=num(v("m"))||(bs?dk(bs,bt):0);if(m>900)return toast("Saatleri kontrol et: bitiş başlangıçtan sonra olmalı.");if(!q&&!m)return toast("Süre ya da soru sayısı yaz.");if(y>q)return toast("Yanlış sayısı soru sayısından fazla olamaz.");put({t:"k",s:ders,d:v("d"),bs,bt,m,q,y,b:v("b")});toast("Kaydedildi, eline sağlık!")}
  if(f==="o"){put({t:"o",s:v("os"),n:v("on"),d:v("od"),done:""});toast("Ödev eklendi")}
  if(f==="d"){const r={};for(const k in S){const d=num(v(k+"_d")),y=num(v(k+"_y"));if(d+y>S[k][2])return toast(S[k][0]+": doğru + yanlış en fazla "+S[k][2]);r[k]=[d,y]}put({t:"d",n:v("dn"),d:v("dd"),r});toast("Deneme kaydedildi")}
  if(f==="a"){put({id:"ayar",t:"a",ad:v("an"),hq:num(v("aq"))||100,hm:num(v("am"))||120});toast("Hedefler kaydedildi")}
