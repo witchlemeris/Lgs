@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LGS yol arkadaşım</title>
+<meta name="claude:search" content="LGS'ye hazırlanan öğrenci için Türkçe çalışma takip uygulaması. Günlük soru ve süre, ödev, deneme netleri ve konu ilerlemesi girilir; günlük, haftalık, aylık karşılaştırmalar, sınava geri sayım ve odak sayacı bulunur.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* layout: tek sütun telefon düzeni, altta sekmeler; geri sayım en üstte */
+:root{--bg:#eef6f7;--card:#fff;--ink:#14263d;--soft:#5b6b80;--line:#d8e6ea;--acc:#ff6b4a;--acc2:#0e9f8e;--sun:#ffc83d;--hero:#14263d;--heroink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1826;--card:#172538;--ink:#eef4fb;--soft:#9fb0c6;--line:#2a3b52;--hero:#203550;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1826;--card:#172538;--ink:#eef4fb;--soft:#9fb0c6;--line:#2a3b52;--hero:#203550;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;padding-bottom:96px}
+main{max-width:720px;margin:auto;padding:16px}
+h1,h2,h3,.big{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.2;margin:0 0 8px}
+h2{font-size:1.25rem}h3{font-size:1.05rem}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px;margin-bottom:14px}
+.hero{background:var(--hero);color:var(--heroink);border:0}
+.hero .big{font-size:4.5rem;color:var(--sun);font-weight:800;line-height:1}
+.road{height:12px;border-radius:9px;background:#ffffff2b;margin:14px 0 6px;position:relative}
+.road i{display:block;height:100%;border-radius:9px;background:var(--acc)}
+.road b{position:absolute;top:-9px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--sun);border:4px solid var(--hero)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:12px}
+.stat strong{display:block;font:800 1.7rem "Baloo 2",sans-serif}
+.stat span,.muted{color:var(--soft);font-size:.87rem}
+label{display:block;font-weight:800;font-size:.87rem;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px}
+button{font:800 1rem Nunito,sans-serif;cursor:pointer;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:9px 14px}
+button.go{background:var(--acc);border-color:var(--acc);color:#14263d;width:100%;margin-top:14px}
+button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chips button[style]{border-left:8px solid var(--c)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:4px 0 10px}
+.bar i{display:block;height:100%;background:var(--c,var(--acc2))}
+.chart{display:flex;align-items:flex-end;gap:6px;height:170px;margin-top:8px}
+.chart div{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:.75rem}
+.chart i{display:block;background:var(--acc2);border-radius:8px 8px 3px 3px;min-height:3px}
+.chart div:last-child i{background:var(--acc)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.up{color:var(--acc2);font-weight:800}.down{color:var(--acc);font-weight:800}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0}
+.item>span{min-width:0;overflow-wrap:anywhere}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:2px solid var(--line);display:flex;justify-content:center;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;font-size:.75rem;padding:8px 4px;flex:1;max-width:100px}
+details{border-bottom:1px solid var(--line);padding:8px 0}summary{font-weight:800;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:14px;display:none;z-index:9;max-width:90%}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<nav id="nav"></nav>
+<script>
+const EXAM=new Date(2027,5,13),START=new Date(2026,8,1);
+const S={tr:["Türkçe","#e5484d",20],mat:["Matematik","#2f7de1",20],fen:["Fen","#1fa35b",20],ink:["İnkılap","#c57a12",10],din:["Din","#0e9f8e",10],ing:["İngilizce","#d6459a",10]};
+const T={
+tr:["Fiilimsiler","Sözcükte anlam, deyim ve atasözleri","Söz sanatları","Cümlenin ögeleri","Cümlede anlam","Metin türleri","Fiilde çatı","Cümle türleri","Anlatım bozuklukları","Paragraf","Yazım ve noktalama"],
+mat:["Çarpanlar ve katlar","Üslü ifadeler","Kareköklü ifadeler","Veri analizi","Olasılık","Cebirsel ifadeler ve özdeşlikler","Doğrusal denklemler","Eşitsizlikler","Üçgenler","Eşlik ve benzerlik","Dönüşüm geometrisi","Geometrik cisimler"],
+fen:["Mevsimler ve iklim","DNA ve genetik kod","Basınç","Madde ve endüstri","Basit makineler","Enerji dönüşümleri ve çevre bilimi","Elektrik yükleri ve elektrik enerjisi"],
+ink:["Bir Kahraman Doğuyor","Millî Uyanış","Ya İstiklal Ya Ölüm","Atatürkçülük ve Çağdaşlaşan Türkiye","Demokratikleşme Çabaları","Atatürk Dönemi Dış Politika","Atatürk'ün Ölümü ve Sonrası"],
+din:["Kader İnancı","Zekât ve Sadaka","Din ve Hayat","Hz. Muhammed'in Örnekliği","Kur'an-ı Kerim ve Özellikleri"],
+ing:["Friendship","Teen Life","In the Kitchen","On the Phone","The Internet","Adventures","Tourism","Chores","Science","Natural Forces"]};
+
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>Math.max(0,Number(v)||0);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const day=(d=new Date())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const tr=s=>s.split("-").reverse().join(".");
+
+let DB=load("lgs_db",{}),CFG=load("lgs_cfg",null),demo=false,tab="home",ders="mat",per="week",metric="q",kders="mat",syncMsg="";
+const all=t=>Object.values(DB).filter(x=>x&&x.t===t&&!x.del);
+const ayar=()=>Object.assign({ad:"Şampiyon",hq:100,hm:120},DB.ayar);
+
+function put(o){o.id=o.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7);o.u=Date.now();o.dirty=1;DB[o.id]=o;persist();sync()}
+function persist(){if(!demo)save("lgs_db",DB)}
+function toast(m){const e=$("#toast");e.textContent=m;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2500)}
+
+/* eşitleme: Firebase Realtime Database */
+const okUrl=u=>/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)?\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(u);
+let busy=false;
+async function sync(){
+ if(!CFG||demo||busy)return;busy=true;
+ const base=CFG.url.replace(/\/$/,"")+"/aile/"+encodeURIComponent(CFG.kod);
+ try{
+  for(const o of Object.values(DB).filter(x=>x.dirty)){
+   const {dirty,...body}=o;
+   const r=await fetch(base+"/"+o.id+".json",{method:"PUT",body:JSON.stringify(body)});
+   if(!r.ok)throw 0;
+   if(DB[o.id].u===o.u)delete DB[o.id].dirty;
+  }
+  const r=await fetch(base+".json");if(!r.ok)throw 0;
+  let changed=false;
+  for(const o of Object.values(await r.json()||{}))if(o&&o.id&&(!DB[o.id]||o.u>DB[o.id].u)){DB[o.id]=o;changed=true}
+  persist();syncMsg="Eşitlendi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"});
+  if(changed&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&(tab==="home"||tab==="rapor"))render();
+ }catch{syncMsg="Bağlantı kurulamadı. İnternet ve Ayarlar'daki adresi kontrol et."}
+ busy=false;const s=$("#sync");if(s)s.textContent=syncMsg;
+}
+
+/* hesaplar */
+const range=(a,b,t="k")=>all(t).filter(x=>x.d>=day(a)&&x.d<=day(b));
+function totals(a,b){const k=range(a,b);return{q:k.reduce((s,x)=>s+num(x.q),0),m:k.reduce((s,x)=>s+num(x.m),0),o:all("o").filter(x=>x.done&&x.done>=day(a)&&x.done<=day(b)).length}}
+function streak(){const days=new Set(all("k").map(x=>x.d));let d=new Date(),n=0;if(!days.has(day(d)))d=add(d,-1);while(days.has(day(d))){n++;d=add(d,-1)}return n}
+const saat=m=>m<60?m+" dk":Math.floor(m/60)+" sa "+(m%60?m%60+" dk":"");
+const net=(d,y)=>Math.round((d-y/3)*100)/100;
+const bar=(v,max,c)=>`<div class="bar" style="--c:${c||"var(--acc2)"}"><i style="width:${Math.min(100,max?v/max*100:0)}%"></i></div>`;
+const stat=(v,l)=>`<div class="stat"><strong>${v}</strong><span>${l}</span></div>`;
+const chips=(cur,act)=>`<div class="chips">${Object.entries(S).map(([k,v])=>`<button type="button" style="--c:${v[1]}" class="${k===cur?"on":""}" data-a="${act}" data-v="${k}">${v[0]}</button>`).join("")}</div>`;
+const table=(h,rows)=>rows.length?`<div class="tw"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table></div>`:`<p class="muted">Henüz kayıt yok.</p>`;
+const del=id=>`<button data-a="del" data-v="${esc(id)}" aria-label="Sil">Sil</button>`;
+
+const V={};
+V.home=()=>{
+ const n=new Date(),a=ayar(),t=totals(n,n),left=Math.max(0,Math.round((EXAM-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5));
+ const p=Math.min(100,Math.max(0,(n-START)/(EXAM-START)*100)),s=streak(),tot=all("k").reduce((x,y)=>x+num(y.q),0);
+ const rozet=[[s>=3,"3 gün seri"],[s>=7,"7 gün seri"],[s>=30,"30 gün seri"],[tot>=500,"500 soru"],[tot>=2000,"2.000 soru"],[tot>=5000,"5.000 soru"],[all("d").length>=5,"5 deneme"]];
+ return `<div class="card hero"><h2>Selam ${esc(a.ad)}!</h2><div><span class="big">${left}</span> <h2 style="display:inline">gün kaldı</h2></div><div class="road"><i style="width:${p}%"></i><b style="left:${p}%"></b></div><div>LGS: 13 Haziran 2027 Pazar</div></div>
+ ${!all("k").length&&!demo&&!CFG?`<div class="card">Sitenin dolu halini görmek ister misin? <button data-a="demo">Örnek verilerle gör</button></div>`:""}
+ <div class="card"><h2>Bugünkü görev</h2><b>${t.q} / ${a.hq} soru</b>${bar(t.q,a.hq,"var(--acc)")}<b>${saat(t.m)} / ${saat(a.hm)}</b>${bar(t.m,a.hm)}<p>${t.q>=a.hq&&t.m>=a.hm?"Günün görevi tamam. Harikasın!":t.q||t.m?"Güzel gidiyorsun, devam!":"İlk adım en önemlisi. 25 dakikayla başla."}</p><button class="go" data-a="tab" data-v="ekle">Çalışmamı ekle</button></div>
+ <div class="grid">${stat(s+" gün","üst üste çalışma")}${stat(tot,"toplam soru")}${stat(saat(all("k").reduce((x,y)=>x+num(y.m),0)),"toplam süre")}${stat(all("o").filter(x=>x.done).length,"biten ödev")}</div>
+ <div class="card" style="margin-top:14px"><h2>Rozetler</h2><div class="chips">${rozet.map(([ok,l])=>`<button disabled class="${ok?"on":""}">${ok?"★":"☆"} ${l}</button>`).join("")}</div></div>`;
+};
+V.ekle=()=>{
+ const books=[...new Set(all("k").map(x=>x.b).filter(Boolean))];
+ return `<div class="card"><h2>Bugün ne çalıştın?</h2>${chips(ders,"ders")}
+ <form data-f="k"><label for="d">Tarih</label><input id="d" type="date" value="${day()}" max="${day()}" required>
+ <label for="m">Kaç dakika çalıştın?</label><input id="m" type="number" min="0" max="900" inputmode="numeric">
+ <label for="b">Kaynak kitap</label><input id="b" list="bl" maxlength="60" placeholder="Kitabın adı"><datalist id="bl">${books.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
+ <div class="row"><div><label for="q">Çözülen soru</label><input id="q" type="number" min="0" max="2000" inputmode="numeric"></div><div><label for="y">Yanlış</label><input id="y" type="number" min="0" inputmode="numeric"></div></div>
+ <button class="go">Kaydet</button></form></div>
+ <div class="card"><h2>Son kayıtlar</h2>${all("k").sort((a,b)=>b.d.localeCompare(a.d)||b.u-a.u).slice(0,15).map(x=>`<div class="item"><span><b style="color:${S[x.s]?.[1]}">${S[x.s]?.[0]}</b> ${tr(esc(x.d))}<br><span class="muted">${num(x.q)} soru, ${num(x.y)} yanlış, ${saat(num(x.m))} ${esc(x.b)}</span></span>${del(x.id)}</div>`).join("")||'<p class="muted">İlk kaydını yukarıdan ekle.</p>'}</div>`;
+};
+V.odev=()=>{
+ const o=all("o").sort((a,b)=>!!a.done-!!b.done||(a.d||"").localeCompare(b.d||""));
+ return `<div class="card"><h2>Yeni ödev</h2><form data-f="o"><label for="os">Ders</label><select id="os">${Object.entries(S).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join("")}</select><label for="on">Ödev ne?</label><input id="on" maxlength="120" required placeholder="Sayfa 40-45"><label for="od">Teslim tarihi</label><input id="od" type="date" value="${day()}"><button class="go">Ödevi ekle</button></form></div>
+ <div class="card"><h2>Ödevler: ${o.filter(x=>x.done).length} / ${o.length} bitti</h2>${bar(o.filter(x=>x.done).length,o.length)}${o.map(x=>`<div class="item"><button data-a="done" data-v="${esc(x.id)}" class="${x.done?"on":""}">${x.done?"✓ Bitti":"Bitirdim"}</button><span style="flex:1"><b>${S[x.s]?.[0]}</b> ${esc(x.n)}<br><span class="muted">${x.d?"Teslim "+tr(esc(x.d)):""}${!x.done&&x.d&&x.d<day()?" · gecikti":""}</span></span>${del(x.id)}</div>`).join("")}</div>`;
+};
+V.rapor=()=>{
+ const n=new Date(),today=new Date(n.getFullYear(),n.getMonth(),n.getDate()),mon=add(today,-((today.getDay()+6)%7)),m1=new Date(n.getFullYear(),n.getMonth(),1);
+ let cur,prev,label,periods=[];
+ if(per==="day"){cur=[today,today];prev=[add(today,-1),add(today,-1)];label=["Bugün","Dün"];for(let i=6;i>=0;i--){const d=add(today,-i);periods.push([d,d,d.toLocaleDateString("tr-TR",{weekday:"short"})])}}
+ else if(per==="week"){cur=[mon,today];prev=[add(mon,-7),add(today,-7)];label=["Bu hafta","Geçen hafta"];for(let i=5;i>=0;i--){const a=add(mon,-7*i);periods.push([a,add(a,6),a.getDate()+"."+(a.getMonth()+1)])}}
+ else{cur=[m1,today];const pa=new Date(n.getFullYear(),n.getMonth()-1,1),last=new Date(n.getFullYear(),n.getMonth(),0).getDate();prev=[pa,new Date(pa.getFullYear(),pa.getMonth(),Math.min(n.getDate(),last))];label=["Bu ay","Geçen ay"];for(let i=5;i>=0;i--){const a=new Date(n.getFullYear(),n.getMonth()-i,1);periods.push([a,new Date(a.getFullYear(),a.getMonth()+1,0),a.toLocaleDateString("tr-TR",{month:"short"})])}}
+ const c=totals(...cur),p=totals(...prev),diff=(a,b,f)=>a===b?"aynı":`<span class="${a>b?"up":"down"}">${a>b?"▲":"▼"} ${f(Math.abs(a-b))}</span>`;
+ const vals=periods.map(x=>totals(x[0],x[1])[metric]),max=Math.max(1,...vals);
+ const by={},books={};range(...cur).forEach(x=>{const s=by[x.s]||(by[x.s]=[0,0,0]);s[0]+=num(x.q);s[1]+=num(x.y);s[2]+=num(x.m)});
+ all("k").filter(x=>x.b).forEach(x=>{const k=x.b.trim()+"|"+x.s,s=books[k]||(books[k]=[x.b,x.s,0,0]);s[2]+=num(x.q);s[3]+=num(x.y)});
+ return `<div class="chips">${[["day","Günlük"],["week","Haftalık"],["month","Aylık"]].map(([k,l])=>`<button class="${per===k?"on":""}" data-a="per" data-v="${k}">${l}</button>`).join("")}</div>
+ <div class="card"><h2>Karşılaştırma</h2>${table(["",label[0],label[1],"Fark"],[["Soru",c.q,p.q,diff(c.q,p.q,x=>x)],["Süre",saat(c.m),saat(p.m),diff(c.m,p.m,saat)],["Ödev",c.o,p.o,diff(c.o,p.o,x=>x)]])}${per!=="day"?'<p class="muted">Adil olsun diye önceki dönemin aynı gününe kadar olan kısmı alınır.</p>':""}</div>
+ <div class="card"><div class="chips"><button class="${metric==="q"?"on":""}" data-a="metric" data-v="q">Soru</button><button class="${metric==="m"?"on":""}" data-a="metric" data-v="m">Dakika</button></div><div class="chart">${vals.map((v,i)=>`<div><b>${v}</b><i style="height:${v/max*75}%"></i>${periods[i][2]}</div>`).join("")}</div></div>
+ <div class="card"><h2>${label[0]}: derslere göre</h2>${table(["Ders","Soru","Yanlış","Süre"],Object.entries(by).map(([k,v])=>[S[k]?.[0],v[0],v[1],saat(v[2])]))}</div>
+ <div class="card"><h2>Kitaplara göre (tüm zaman)</h2>${table(["Kitap","Ders","Soru","Yanlış"],Object.values(books).sort((a,b)=>b[2]-a[2]).map(v=>[esc(v[0]),S[v[1]]?.[0],v[2],v[3]]))}</div>`;
+};
+V.deneme=()=>{
+ const l=all("d").sort((a,b)=>a.d.localeCompare(b.d)||a.u-b.u),tot=x=>Math.round(Object.keys(S).reduce((s,k)=>s+net(num(x.r?.[k]?.[0]),num(x.r?.[k]?.[1])),0)*100)/100;
+ const last=l.at(-1),pre=l.at(-2);
+ return `${last?`<div class="card"><h2>Son deneme: ${tot(last)} net</h2>${Object.entries(S).map(([k,v])=>{const a=net(num(last.r[k]?.[0]),num(last.r[k]?.[1])),b=pre?net(num(pre.r[k]?.[0]),num(pre.r[k]?.[1])):null,f=b===null?0:Math.round((a-b)*100)/100;return `<b>${v[0]}: ${a} / ${v[2]}</b> ${f?`<span class="${f>0?"up":"down"}">${f>0?"▲":"▼"} ${Math.abs(f)}</span>`:""}${bar(a,v[2],v[1])}`}).join("")}</div>
+ <div class="card"><h2>Net yolculuğu</h2><div class="chart">${l.slice(-7).map(x=>`<div><b>${tot(x)}</b><i style="height:${Math.max(0,tot(x))/90*75}%"></i>${tr(x.d).slice(0,5)}</div>`).join("")}</div></div>`:""}
+ <div class="card"><h2>Deneme ekle</h2><form data-f="d"><label for="dn">Deneme adı</label><input id="dn" required maxlength="60"><label for="dd">Tarih</label><input id="dd" type="date" value="${day()}" max="${day()}" required>${Object.entries(S).map(([k,v])=>`<div class="row"><label for="${k}_d" style="align-self:center">${v[0]} (${v[2]})</label><input id="${k}_d" type="number" min="0" max="${v[2]}" placeholder="Doğru" aria-label="${v[0]} doğru"><input id="${k}_y" type="number" min="0" max="${v[2]}" placeholder="Yanlış" aria-label="${v[0]} yanlış"></div>`).join("")}<button class="go">Denemeyi kaydet</button></form><p class="muted">Net = doğru − yanlış / 3</p></div>
+ <div class="card"><h2>Tüm denemeler</h2>${table(["Tarih","Deneme",...Object.values(S).map(v=>v[0]),"Toplam",""],[...l].reverse().map(x=>[tr(esc(x.d)),esc(x.n),...Object.keys(S).map(k=>net(num(x.r[k]?.[0]),num(x.r[k]?.[1]))),`<b>${tot(x)}</b>`,del(x.id)]))}</div>`;
+};
+V.konu=()=>{
+ const st=(k,i)=>num(DB["konu_"+k+"_"+i]?.v),ok=k=>T[k].filter((_,i)=>st(k,i)===2).length;
+ return `${chips(kders,"kders")}<div class="card"><h2>${S[kders][0]}: ${ok(kders)} / ${T[kders].length} konu bitti</h2>${bar(ok(kders),T[kders].length,S[kders][1])}<p class="muted">Düğmeye dokundukça durum değişir.</p>${T[kders].map((n,i)=>`<div class="item"><span>${n}</span><button data-a="konu" data-v="${i}" class="${st(kders,i)===2?"on":""}">${["Başlamadım","Çalışıyorum","✓ Bitti"][st(kders,i)]}</button></div>`).join("")}</div>`;
+};
+const TIPS=[["25 + 5 tekniği","25 dakika tek bir derse odaklan, sonra 5 dakika kalk, su iç, esne. 4 turdan sonra 20–30 dakika uzun mola ver."],["Telefonu başka odaya koy","Telefon masada dururken aklın onda kalabilir. Çalışırken gözünün görmediği bir yere bırak."],["Kendini sına","Notu tekrar tekrar okumak yerine kitabı kapat ve hatırladıklarını yaz ya da anlat."],["Aralıklı tekrar","Yeni konuyu 1 gün, 1 hafta ve 1 ay sonra kısaca tekrar et."],["Yanlış defteri","Yanlış soruyu not et: neden yanlış yaptın? Haftada bir o soruları yeniden çöz."],["Dersleri karıştır","Bütün gün tek ders yerine bir sayısal, bir sözel şeklinde sırayla çalış."],["Küçük hedef koy","\"Matematik çalışacağım\" yerine \"üslü ifadelerden 30 soru çözeceğim\" de."],["Uyku da çalışmaya dahil","Öğrendiklerin uykuda pekişir. Her gece 8–10 saat uyumaya çalış."],["Sınav kaygısı gelirse","4 saniye nefes al, 6 saniyede ver, birkaç kez tekrarla. Zorlanıyorsan ailenle ya da rehber öğretmeninle konuş."]];
+let tm={left:1500,end:0,mola:false};
+const clock=()=>{const s=tm.end?Math.max(0,Math.ceil((tm.end-Date.now())/1000)):tm.left;return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")};
+V.koc=()=>`<div class="card hero" style="text-align:center"><h2>${tm.mola?"Mola zamanı":"Odak sayacı"}</h2><div class="big" id="clk">${clock()}</div><button data-a="tm">${tm.end?"Duraklat":"Başlat"}</button> <button data-a="tmr">Sıfırla</button></div><div class="card"><h2>Verimli çalışma rehberi</h2>${TIPS.map(([h,p],i)=>`<details ${i?"":"open"}><summary>${h}</summary><p>${p}</p></details>`).join("")}</div>`;
+V.ayar=()=>{const a=ayar(),link=CFG?location.href.split("#")[0]+"#b="+encodeURIComponent(btoa(JSON.stringify(CFG))):"";return `<div class="card"><h2>Hedefler</h2><form data-f="a"><label for="an">İsim ya da takma ad</label><input id="an" value="${esc(a.ad)}" maxlength="20"><label for="aq">Günlük soru hedefi</label><input id="aq" type="number" min="1" value="${num(a.hq)}"><label for="am">Günlük süre hedefi (dakika)</label><input id="am" type="number" min="1" value="${num(a.hm)}"><button class="go">Hedefleri kaydet</button></form></div>
+<div class="card"><h2>İki cihazı bağla</h2><p>Bağlama, site kendi internet adresine yüklendiğinde çalışır. Firebase veritabanı adresini buraya yapıştır.</p><form data-f="c"><label for="cu">Veritabanı adresi</label><input id="cu" type="url" value="${esc(CFG?.url||"")}" placeholder="https://...firebasedatabase.app" required><button class="go">Bağla</button></form>${CFG?`<label for="lk">Diğer cihazda bu bağlantıyı aç (kimseyle paylaşma)</label><input id="lk" readonly value="${esc(link)}"><button data-a="copy">Bağlantıyı kopyala</button>`:""}<p class="muted" id="sync">${esc(syncMsg||(CFG?"Bağlı":"Şu an veriler sadece bu cihazda duruyor."))}</p></div>`};
+
+const NAV=[["home","Ana sayfa"],["ekle","Ekle"],["odev","Ödev"],["rapor","Rapor"],["deneme","Deneme"],["konu","Konular"],["koc","Odak"],["ayar","Ayarlar"]];
+function render(){
+ $("#app").innerHTML=(demo?`<div class="card"><b>Örnek veriler gösteriliyor.</b> <button data-a="exit">Örnekten çık</button></div>`:"")+V[tab]();
+ $("#nav").innerHTML=NAV.map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${tab===k?"on":""}">${l}</button>`).join("");
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+ if(a==="tab"){tab=v;render();scrollTo(0,0);return}
+ if(a==="ders"){ders=v;document.querySelectorAll('[data-a="ders"]').forEach(x=>x.classList.toggle("on",x.dataset.v===v));return}
+ if(a==="kders")kders=v;if(a==="per")per=v;if(a==="metric")metric=v;
+ if(a==="del"){if(b.textContent!=="Emin misin?"){b.textContent="Emin misin?";return}put({...DB[v],del:1})}
+ if(a==="done")put({...DB[v],done:DB[v].done?"":day()});
+ if(a==="konu"){const id="konu_"+kders+"_"+v;put({id,t:"konu",v:(num(DB[id]?.v)+1)%3})}
+ if(a==="tm"){if(tm.end){tm.left=Math.ceil((tm.end-Date.now())/1000);tm.end=0}else tm.end=Date.now()+tm.left*1000}
+ if(a==="tmr")tm={left:1500,end:0,mola:false};
+ if(a==="copy"){navigator.clipboard.writeText($("#lk").value).then(()=>toast("Kopyalandı"),()=>{$("#lk").select();toast("Seçili metni kopyala")});return}
+ if(a==="demo"){demo=true;DB={};const books=["Örnek Soru Bankası","Örnek Deneme Kitabı"],ks=Object.keys(S);
+  for(let i=0;i<45;i++)for(let j=0;j<2;j++){const id="x"+i+j;DB[id]={id,t:"k",u:i,d:day(add(new Date(),-i)),s:ks[(i+j*3)%6],q:25+(i*7+j*11)%35,y:2+(i+j)%6,m:35+(i*5+j)%30,b:books[(i+j)%2]}}
+  [62,58,55,51].forEach((v,i)=>{const r={};ks.forEach(k=>r[k]=[Math.round(S[k][2]*(v+12)/90),Math.round(S[k][2]*.12)]);DB["e"+i]={id:"e"+i,t:"d",u:i,n:"Örnek deneme "+(4-i),d:day(add(new Date(),-i*14-2)),r}})}
+ if(a==="exit"){demo=false;DB=load("lgs_db",{})}
+ render();
+});
+document.addEventListener("submit",e=>{
+ e.preventDefault();const f=e.target.dataset.f,v=id=>$("#"+id).value.trim();
+ if(f==="k"){const q=num(v("q")),y=num(v("y")),m=num(v("m"));if(!q&&!m)return toast("Süre ya da soru sayısı yaz.");if(y>q)return toast("Yanlış sayısı soru sayısından fazla olamaz.");put({t:"k",s:ders,d:v("d"),m,q,y,b:v("b")});toast("Kaydedildi, eline sağlık!")}
+ if(f==="o"){put({t:"o",s:v("os"),n:v("on"),d:v("od"),done:""});toast("Ödev eklendi")}
+ if(f==="d"){const r={};for(const k in S){const d=num(v(k+"_d")),y=num(v(k+"_y"));if(d+y>S[k][2])return toast(S[k][0]+": doğru + yanlış en fazla "+S[k][2]);r[k]=[d,y]}put({t:"d",n:v("dn"),d:v("dd"),r});toast("Deneme kaydedildi")}
+ if(f==="a"){put({id:"ayar",t:"a",ad:v("an"),hq:num(v("aq"))||100,hm:num(v("am"))||120});toast("Hedefler kaydedildi")}
+ if(f==="c"){const url=v("cu");if(!okUrl(url))return toast("Bu bir Firebase veritabanı adresine benzemiyor.");
+  const kod=CFG?.kod||[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  CFG={url,kod};save("lgs_cfg",CFG);history.replaceState(null,"","#b="+encodeURIComponent(btoa(JSON.stringify(CFG))));demo=false;DB=load("lgs_db",{});Object.values(DB).forEach(o=>o.dirty=1);syncMsg="Bağlanıyor...";sync()}
+ render();
+});
+function fromLink(){
+ if(!location.hash.startsWith("#b="))return;
+ try{const c=JSON.parse(atob(decodeURIComponent(location.hash.slice(3))));if(okUrl(c.url)&&c.kod.length>=16){CFG=c;save("lgs_cfg",c);toast("Cihaz bağlandı")}}catch{toast("Bağlantı geçersiz. Yeniden kopyala.")}
+}
+setInterval(()=>{if(!tm.end)return;if(Date.now()>=tm.end){const was=tm.mola;tm={end:0,mola:!was,left:was?1500:300};toast(was?"Mola bitti, hadi devam!":"25 dakika tamam! Mola ver, sonra kaydını ekle.");if(tab==="koc")render()}else if($("#clk"))$("#clk").textContent=clock()},500);
+setInterval(sync,20000);addEventListener("focus",sync);addEventListener("hashchange",()=>{fromLink();sync();render()});
+fromLink();render();sync();
+</script>
+</body>
+</html>
